@@ -1,14 +1,14 @@
 {
  "rieltor (ЖК)": {
-  "fails": 219,
+  "fails": 220,
   "alerted": true
  },
  "rieltor (вулиці)": {
-  "fails": 227,
+  "fails": 228,
   "alerted": true
  },
  "ЛУН": {
-  "fails": 220,
+  "fails": 221,
   "alerted": true
  },
  "Телеграм @orendakvartyr_ua": {
