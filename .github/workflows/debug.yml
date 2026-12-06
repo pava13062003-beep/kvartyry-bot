@@ -7,17 +7,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - run: pip install -q requests beautifulsoup4
       - run: |
           python3 - <<'PY'
-          import json, bot
-          seen = set(json.load(open("seen.json")))
-          found = []
-          n = bot.scan_lun(seen, found)
-          print("=== TOTAL LUN:", n, "MATCHING NEW:", len(found))
-          for it in found[:15]:
-              print("---\n" + bot.fmt(it))
+          import re, requests, bot
+          from bs4 import BeautifulSoup
+          for ch in ["direct_rent","lviv_no_maklers","orendakvarturlviv1","Rent_lviv","orendakvartyr_ua","fuckmaklerlviv","fuck_makler_lviv","imperiya_zhytla"]:
+              r = requests.get(f"https://t.me/s/{ch}", headers=bot.HEADERS, timeout=30)
+              s = BeautifulSoup(r.text, "html.parser")
+              posts = s.select(".tgme_widget_message[data-post]")
+              dates = [t["datetime"][:10] for t in s.select(".tgme_widget_message_date time")]
+              texts = [p.select_one(".tgme_widget_message_text") for p in posts]
+              texts = [t.get_text("\n") for t in texts if t]
+              rooms1 = sum(bot.tg_one_room(t) for t in texts)
+              mine = sum((bot.on_my_street(t) or any(z in t.lower() for z in bot.TG_ZK)) for t in texts)
+              title = s.select_one(".tgme_channel_info_header_title")
+              print(f"=== {ch} http={r.status_code} title={title.get_text(strip=True) if title else None} posts={len(posts)} last={dates[-1] if dates else None} first={dates[0] if dates else None} 1room={rooms1} myarea={mine}")
           PY
