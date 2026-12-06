@@ -1,15 +1,15 @@
 {
  "rieltor (ЖК)": {
-  "fails": 319,
+  "fails": 320,
   "alerted": true
  },
  "rieltor (вулиці)": {
-  "fails": 327,
+  "fails": 328,
   "alerted": true
  },
  "ЛУН": {
-  "fails": 320,
-  "alerted": true
+  "fails": 0,
+  "alerted": false
  },
  "Телеграм @orendakvartyr_ua": {
   "fails": 0,
@@ -18,5 +18,17 @@
  "бот": {
   "fails": 14,
   "alerted": true
+ },
+ "Телеграм @direct_rent": {
+  "fails": 0,
+  "alerted": false
+ },
+ "Телеграм @lviv_no_maklers": {
+  "fails": 0,
+  "alerted": false
+ },
+ "Телеграм @orendakvarturlviv1": {
+  "fails": 0,
+  "alerted": false
  }
 }
