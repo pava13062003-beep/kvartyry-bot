@@ -6,13 +6,20 @@ jobs:
   d:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests beautifulsoup4
       - run: |
           UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
-          mkdir out
-          curl -sL -A "$UA" -H "Accept-Language: uk-UA,uk;q=0.9" -o out/lun.html -w "lun %{http_code} %{size_download}\n" https://lun.ua/rent/lviv/flats-odnokimnatni
-          curl -sL -A "$UA" -H "Accept-Language: uk-UA,uk;q=0.9" -o out/lun2.html -w "lun2 %{http_code} %{size_download}\n" "https://lun.ua/rent/lviv/flats-odnokimnatni?page=2"
-          curl -sL -A "$UA" -H "Accept-Language: uk-UA,uk;q=0.9" -D out/rieltor.headers -o out/rieltor.html -w "rieltor %{http_code} %{size_download}\n" https://rieltor.ua/lvov/flats-rent/1-room/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pages
-          path: out
+          curl -sL -A "$UA" -H "Accept-Language: uk-UA,uk;q=0.9" -o lun.html https://lun.ua/rent/lviv/flats-odnokimnatni
+          python3 - <<'PY'
+          import re, bot
+          h = open("lun.html", encoding="utf-8").read()
+          print("=== LUN cards parsed:", len(bot.lun_cards(h)))
+          print("next_f pushes:", len(re.findall(r'self\.__next_f\.push', h)))
+          print("__NEXT_DATA__:", "__NEXT_DATA__" in h)
+          for k in ["urlRaw","groupId","roomCount","isOwner","builtYear","areaTotal","priceUsd","\"price\"","\\\"price\\\"","realty_id","href=\"/realty"]:
+              print(k, h.count(k))
+          i = h.find("roomCount")
+          if i < 0: i = h.find("кімнат")
+          print("=== SNIPPET\n", h[max(0,i-1500):i+700])
+          PY
