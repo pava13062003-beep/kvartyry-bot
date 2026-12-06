@@ -132,6 +132,17 @@ def is_new_building(text: str) -> bool:
     return bool(m and int(m.group(1)) >= MIN_BUILD_YEAR)
 
 
+# Continent на Трускавецькій формально в Сокільниках — його не відсіюємо
+SOKILNYKY_OK = ["continent", "континент", "трускавецьк"]
+
+
+def excluded(low: str) -> bool:
+    for w in EXCLUDE_WORDS:
+        if w in low and not (w == "сокільники" and any(k in low for k in SOKILNYKY_OK)):
+            return True
+    return False
+
+
 def on_my_street(text: str) -> bool:
     low = text.lower()
     return any(s in low for s in STREETS)
@@ -243,7 +254,7 @@ def lun_good(it: dict) -> bool:
     if not it["rooms1"] or it["usd"] is None or not (MIN_USD <= it["usd"] <= MAX_USD):
         return False
     low = it["text"].lower()
-    if any(w in low for w in EXCLUDE_WORDS) or not on_my_street(it["text"]):
+    if excluded(low) or not (on_my_street(it["text"]) or any(z in low for z in TG_ZK)):
         return False
     if it["year"]:
         return it["year"] >= MIN_BUILD_YEAR
@@ -277,9 +288,10 @@ def scan_lun(seen: set, found: list) -> int:
 TG_CHANNELS = ["orendakvartyr_ua", "direct_rent", "lviv_no_maklers", "orendakvarturlviv1"]
 TG_MAX_PAGES = 5        # скільки сторінок назад гортати (≈20 постів на сторінку)
 # Назви ЖК, які шукати в тексті постів (крім вулиць)
-TG_ZK = ["парус", "safe town", "сейф таун", "helga", "хельга", "ренуар", "місто трав",
-         "фамілія", "галицький лев", "greenville", "грінвіл", "quoroom", "квороом", "кворум",
-         "well home", "вел хоум", "continent", "континент"]
+TG_ZK = ["парус", "safe town", "safetown", "сейф таун", "сейфтаун", "helga", "хельга", "гельга",
+         "ренуар", "місто трав", "фамілія", "familia", "галицький лев", "greenville", "грінвіл",
+         "quoroom", "квороом", "кворум", "well home", "wellhome", "вел хоум", "велл хоум", "вел хом",
+         "vel bud", "velbud", "вел буд", "велбуд", "continent", "континент"]
 TG_SKIP = ["шукаю", "шукає", "шукаємо", "зніму", "винайму", "подобово", "продаж", "продам"]
 
 
@@ -338,7 +350,7 @@ def scan_tg(seen: set, found: list) -> dict:
                 t_el = p.select_one(".tgme_widget_message_text")
                 text = t_el.get_text("\n") if t_el else ""
                 low = text.lower()
-                if any(w in low for w in TG_SKIP) or any(w in low for w in EXCLUDE_WORDS):
+                if any(w in low for w in TG_SKIP) or excluded(low):
                     continue
                 if not tg_one_room(text):
                     continue
