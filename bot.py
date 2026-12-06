@@ -274,7 +274,7 @@ def scan_lun(seen: set, found: list) -> int:
 
 
 # ---- ТЕЛЕГРАМ-КАНАЛИ ----------------------------------------------------------
-TG_CHANNELS = ["orendakvartyr_ua"]
+TG_CHANNELS = ["orendakvartyr_ua", "direct_rent", "lviv_no_maklers", "orendakvarturlviv1"]
 TG_MAX_PAGES = 5        # скільки сторінок назад гортати (≈20 постів на сторінку)
 # Назви ЖК, які шукати в тексті постів (крім вулиць)
 TG_ZK = ["парус", "safe town", "сейф таун", "helga", "хельга", "ренуар", "місто трав",
