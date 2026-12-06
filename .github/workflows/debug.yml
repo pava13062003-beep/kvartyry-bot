@@ -1,0 +1,18 @@
+name: debug-sites
+on:
+  push:
+    branches: [debug-sites]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+          mkdir out
+          curl -sL -A "$UA" -H "Accept-Language: uk-UA,uk;q=0.9" -o out/lun.html -w "lun %{http_code} %{size_download}\n" https://lun.ua/rent/lviv/flats-odnokimnatni
+          curl -sL -A "$UA" -H "Accept-Language: uk-UA,uk;q=0.9" -o out/lun2.html -w "lun2 %{http_code} %{size_download}\n" "https://lun.ua/rent/lviv/flats-odnokimnatni?page=2"
+          curl -sL -A "$UA" -H "Accept-Language: uk-UA,uk;q=0.9" -D out/rieltor.headers -o out/rieltor.html -w "rieltor %{http_code} %{size_download}\n" https://rieltor.ua/lvov/flats-rent/1-room/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages
+          path: out
