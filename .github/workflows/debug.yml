@@ -7,20 +7,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: pip install -q requests beautifulsoup4
       - run: |
           python3 - <<'PY'
-          import re, requests, bot
-          from bs4 import BeautifulSoup
-          for ch in ["direct_rent","lviv_no_maklers","orendakvarturlviv1","Rent_lviv","orendakvartyr_ua","fuckmaklerlviv","fuck_makler_lviv","imperiya_zhytla"]:
-              r = requests.get(f"https://t.me/s/{ch}", headers=bot.HEADERS, timeout=30)
-              s = BeautifulSoup(r.text, "html.parser")
-              posts = s.select(".tgme_widget_message[data-post]")
-              dates = [t["datetime"][:10] for t in s.select(".tgme_widget_message_date time")]
-              texts = [p.select_one(".tgme_widget_message_text") for p in posts]
-              texts = [t.get_text("\n") for t in texts if t]
-              rooms1 = sum(bot.tg_one_room(t) for t in texts)
-              mine = sum((bot.on_my_street(t) or any(z in t.lower() for z in bot.TG_ZK)) for t in texts)
-              title = s.select_one(".tgme_channel_info_header_title")
-              print(f"=== {ch} http={r.status_code} title={title.get_text(strip=True) if title else None} posts={len(posts)} last={dates[-1] if dates else None} first={dates[0] if dates else None} 1room={rooms1} myarea={mine}")
+          import time, bot
+          ZK = {"Quoroom":["quoroom","кворум","квороом","куорум"],
+                "Well Home / Vel Bud":["well home","wellhome","вел хоум","велл хоум","вел хом","vel bud","velbud","вел буд","велбуд","wellbud"],
+                "Фамілія":["фамілія","familia","famili","фамилия"],
+                "Місто Трав":["місто трав","мiсто трав","misto trav","город трав"],
+                "HELGA":["helga","хельга","гельга"],
+                "Safe Town":["safe town","safetown","сейф таун","сейфтаун"],
+                "Continent":["continent","континент"]}
+          cards = {}
+          for page in range(1, bot.LUN_PAGES+1):
+              h = bot.fetch("https://lun.ua/rent/lviv/flats-odnokimnatni" + (f"?page={page}" if page>1 else ""))
+              time.sleep(5)
+              if not h: break
+              new = {o["id"]:o for o in bot.lun_cards(h) if o["id"] not in cards}
+              if not new: break
+              cards.update(new)
+          items = [bot.lun_item(o) for o in cards.values()]
+          print("=== total", len(items))
+          for zk, names in ZK.items():
+              hits = [it for it in items if any(n in it["text"].lower() for n in names)]
+              street_ok = [it for it in hits if bot.on_my_street(it["text"])]
+              full_ok = [it for it in hits if bot.lun_good(it)]
+              inrange = [it for it in hits if it["usd"] and 450<=it["usd"]<=650]
+              print(f"=== {zk}: on LUN {len(hits)}, street matched {len(street_ok)}, in $450-650 {len(inrange)}, pass filter {len(full_ok)}")
+              for it in inrange:
+                  if not bot.lun_good(it):
+                      print(f"    MISSED: ${it['usd']} rooms1={it['rooms1']} year={it['year']} street={bot.on_my_street(it['text'])} | {it['street'][:60]} | {it['url']}")
           PY
