@@ -177,7 +177,8 @@ def fmt(it: dict) -> str:
                 + ("✅ без комісії" if it["no_fee"] else ("👤 власник" if it.get("owner") else "від агенції/невідомо"))
                 + f"\n{desc}…\n{it['url']}")
     if title == "ЛУН":
-        title = f"{it['street']} (через ЛУН, {it['site']})"
+        src = f"через ЛУН, {it['site']}" if it["site"] else "через ЛУН"
+        title = f"{it['street']} ({src})" if it["street"] else src
     elif title == "Львів":
         addr = re.search(r"([А-ЯІЇЄҐ][а-яіїєґ'’\- ]+ (?:вул|просп|пл)\.,?\s*[\w\-/]*)", it["text"])
         title = (addr.group(1) if addr else "Львів") + (f" ({it['zk_name']})" if it.get("zk_name") else "")
@@ -200,12 +201,13 @@ def lun_cards(html: str) -> list[dict]:
              for m in re.finditer(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)', html)]
     s = "".join(parts)
     out, dec = {}, json.JSONDecoder()
-    for m in re.finditer(r'\{"id":\d+,"groupId"', s):
+    # картка оголошення: {"id":123,"urlRaw":...} (раніше після id йшов "groupId")
+    for m in re.finditer(r'\{"id":\d+,"(?:groupId|urlRaw)"', s):
         try:
             o, _ = dec.raw_decode(s, m.start())
         except ValueError:
             continue
-        if "urlRaw" in o:
+        if "urlRaw" in o and "roomCount" in o:
             out[o["id"]] = o
     return list(out.values())
 
@@ -229,7 +231,7 @@ def lun_item(o: dict) -> dict:
         "price_raw": f"{price:,} {sym}/міс".replace(",", " "),
         "area": o.get("areaTotal") or "?",
         "floor": f"{o.get('floor')} з {o.get('floorCount')}",
-        "street": o.get("header") or "",
+        "street": o.get("header") or o.get("geo") or "",
         "no_fee": "без комісії" in text.lower() or "без посередник" in text.lower(),
         "owner": bool(o.get("isOwner")),
         "year": o.get("builtYear"),
