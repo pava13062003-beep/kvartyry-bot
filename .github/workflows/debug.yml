@@ -13,11 +13,17 @@ jobs:
       - run: pip install -q requests beautifulsoup4
       - run: |
           python3 - <<'PY'
-          import json, bot
-          seen = set(json.load(open("seen.json")))
+          import re, bot
           found = []
-          n = bot.scan_ria(seen, found)
-          print("=== TOTAL", n, "MATCHING NEW", len(found))
+          bot.scan_lun(set(), found)
+          bot.scan_ria(set(), found)
+          bot.TG_MAX_PAGES = 3
+          bot.scan_tg(set(), found)
           for it in found:
-              print("=== ---\n" + bot.fmt(it).replace("\n", "\n=== "))
+              low = it["text"].lower()
+              why = [s for s in bot.STREETS if s in low] + [z for z in bot.TG_ZK if z in low]
+              st = it.get("street") or ""
+              ok_field = bot.on_my_street(st) or any(z in st.lower() for z in bot.TG_ZK)
+              flag = "OK " if ok_field else "?? "
+              print(f"=== {flag}[{it['complex']}] street='{st[:50]}' why={why} ${it['usd']} {it['url']}")
           PY
