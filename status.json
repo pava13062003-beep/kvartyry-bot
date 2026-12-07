@@ -1,10 +1,10 @@
 {
  "rieltor (ЖК)": {
-  "fails": 354,
+  "fails": 355,
   "alerted": true
  },
  "rieltor (вулиці)": {
-  "fails": 362,
+  "fails": 363,
   "alerted": true
  },
  "ЛУН": {
@@ -28,6 +28,10 @@
   "alerted": false
  },
  "Телеграм @orendakvarturlviv1": {
+  "fails": 0,
+  "alerted": false
+ },
+ "DIM.RIA": {
   "fails": 0,
   "alerted": false
  }
