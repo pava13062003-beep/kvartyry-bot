@@ -16,7 +16,7 @@
   "alerted": false
  },
  "бот": {
-  "fails": 15,
+  "fails": 16,
   "alerted": true
  },
  "Телеграм @direct_rent": {
