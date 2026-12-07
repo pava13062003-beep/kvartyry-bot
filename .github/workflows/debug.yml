@@ -7,37 +7,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - run: pip install -q requests beautifulsoup4
       - run: |
           python3 - <<'PY'
-          import time, bot
-          ZK = {"Quoroom":["quoroom","кворум","квороом","куорум"],
-                "Well Home / Vel Bud":["well home","wellhome","вел хоум","велл хоум","вел хом","vel bud","velbud","вел буд","велбуд","wellbud"],
-                "Фамілія":["фамілія","familia","famili","фамилия"],
-                "Місто Трав":["місто трав","мiсто трав","misto trav","город трав"],
-                "HELGA":["helga","хельга","гельга"],
-                "Safe Town":["safe town","safetown","сейф таун","сейфтаун"],
-                "Continent":["continent","континент"]}
-          cards = {}
-          for page in range(1, bot.LUN_PAGES+1):
-              h = bot.fetch("https://lun.ua/rent/lviv/flats-odnokimnatni" + (f"?page={page}" if page>1 else ""))
-              time.sleep(5)
-              if not h: break
-              new = {o["id"]:o for o in bot.lun_cards(h) if o["id"] not in cards}
-              if not new: break
-              cards.update(new)
-          items = [bot.lun_item(o) for o in cards.values()]
-          print("=== total", len(items))
-          for zk, names in ZK.items():
-              hits = [it for it in items if any(n in it["text"].lower() for n in names)]
-              street_ok = [it for it in hits if bot.on_my_street(it["text"])]
-              full_ok = [it for it in hits if bot.lun_good(it)]
-              inrange = [it for it in hits if it["usd"] and 450<=it["usd"]<=650]
-              print(f"=== {zk}: on LUN {len(hits)}, street matched {len(street_ok)}, in $450-650 {len(inrange)}, pass filter {len(full_ok)}")
-              for it in inrange:
-                  if not bot.lun_good(it):
-                      print(f"    MISSED: ${it['usd']} rooms1={it['rooms1']} year={it['year']} street={bot.on_my_street(it['text'])} | {it['street'][:60]} | {it['url']}")
+          import re, requests, bot
+          from bs4 import BeautifulSoup
+          for url in ["https://www.real-estate.lviv.ua/оренда-квартир/Львів",
+                      "https://www.real-estate.lviv.ua/оренда-квартир"]:
+              r = requests.get(url, headers=bot.HEADERS, timeout=30)
+              print("=== URL", url, r.status_code, len(r.text), r.url)
+              h = r.text
+              ids = re.findall(r'id (\d{6,8})', h)
+              print("ids:", len(ids), ids[:5])
+              s = BeautifulSoup(h, "html.parser")
+              links = [a["href"] for a in s.find_all("a", href=True) if re.search(r'\d{6,8}', a["href"])]
+              print("detail-like links:", len(links), links[:8])
+              print("filter links:", [a["href"] for a in s.find_all("a", href=True) if "1-" in a["href"] or "кімнат" in a["href"]][:15])
+              i = h.find("від власника")
+              print("=== SNIPPET\n", h[max(0,i-3500):i+300])
+              print("pagination:", re.findall(r'href="([^"]*/p-\d+[^"]*)"', h)[:6])
           PY
