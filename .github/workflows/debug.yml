@@ -7,24 +7,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: pip install -q requests beautifulsoup4
       - run: |
           python3 - <<'PY'
-          import json, requests, bot
-          H = {**bot.HEADERS, "Accept": "application/json"}
-          base = "https://dom.ria.com/node/searchEngine/v2/?addMoreRealty=false&excludeSold=1&category=1&realty_type=2&operation=3&state_id=5&city_id=5&in_radius=0&with_newbuilds=0&price_cur=1&wo_dupl=1&sort=created_at&firstIteraction=false&limit=20&type=list&client=searchV2&characteristic%5B209%5D%5Bfrom%5D=1&characteristic%5B209%5D%5Bto%5D=1&page="
-          d = requests.get(base+"0", headers=H, timeout=30).json()
-          d2 = requests.get(base+"1", headers=H, timeout=30).json()
-          print("=== p0", d["items"][:3], "p1", d2["items"][:3])
-          for rid in d["items"][:2]:
-              for u in [f"https://dom.ria.com/realty/data/{rid}?lang_id=4&key=", f"https://dom.ria.com/node/api/getRealtyData/{rid}?lang_id=4"]:
-                  r = requests.get(u, headers=H, timeout=30)
-                  print("=== DETAIL", r.status_code, len(r.text), u)
-                  try:
-                      j = r.json()
-                      keep = {k: j.get(k) for k in ["realty_id","street_name","street_name_uk","building_number_str","district_name_uk","rooms_count","total_square_meters","floor","floors_count","price","currency_type","priceArr","price_total","user_id","is_owner","realty_sale_type","beautiful_url","description_uk","description","created_at","publishing_date","user","agency","user_newbuild_name_uk","user_newbuild_name","newbuild_name","newbuildName","characteristics_values"] if k in j}
-                      print("=== KEYS", sorted(j.keys())[:200])
-                      print("=== SAMPLE", json.dumps(keep, ensure_ascii=False)[:2500])
-                  except Exception as e:
-                      print("=== notjson", r.text[:200])
+          import json, bot
+          seen = set(json.load(open("seen.json")))
+          found = []
+          n = bot.scan_ria(seen, found)
+          print("=== TOTAL", n, "MATCHING NEW", len(found))
+          for it in found:
+              print("=== ---\n" + bot.fmt(it).replace("\n", "\n=== "))
           PY

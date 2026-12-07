@@ -187,6 +187,9 @@ def fmt(it: dict) -> str:
         return (f"📢 {it['site']} — {it['street']}\n≈${it['usd']}\n"
                 + ("✅ без комісії" if it["no_fee"] else ("👤 власник" if it.get("owner") else "від агенції/невідомо"))
                 + f"\n{desc}…\n{it['url']}")
+    if title == "DIM.RIA":
+        desc = it["text"].split(it["street"], 1)[-1].strip()[:220] if it["street"] else it["text"][:220]
+        title = f"{it['street']} (DIM.RIA)"
     if title == "ЛУН":
         src = f"через ЛУН, {it['site']}" if it["site"] else "через ЛУН"
         title = f"{it['street']} ({src})" if it["street"] else src
@@ -230,9 +233,10 @@ def lun_item(o: dict) -> dict:
     sym = {"usd": "$", "uah": "грн", "eur": "€"}.get(cur, cur)
     url = o.get("urlRaw") or ""
     rid = re.search(r"rieltor\.ua/.*/view/(\d+)", url)
+    ria = re.search(r"dom\.ria\.com/.*-(\d{7,9})\.html", url)
     text = " ".join(str(x) for x in (o.get("geo"), o.get("header"), o.get("text")) if x)
     return {
-        "id": rid.group(1) if rid else f"lun{o.get('groupId') or o['id']}",
+        "id": rid.group(1) if rid else f"ria{ria.group(1)}" if ria else f"lun{o.get('groupId') or o['id']}",
         "group": f"lun{o.get('groupId') or o['id']}",
         "url": url,
         "complex": "ЛУН",
@@ -282,6 +286,82 @@ def scan_lun(seen: set, found: list) -> int:
                 found.append(it)
     print(f"ЛУН: {len(ids)} оголошень")
     return len(ids)
+
+
+# ---- DIM.RIA (dom.ria.com) --------------------------------------------------------
+RIA_SEARCH = ("https://dom.ria.com/node/searchEngine/v2/?addMoreRealty=false&excludeSold=1&category=1"
+              "&realty_type=2&operation=3&state_id=5&city_id=5&in_radius=0&with_newbuilds=0&price_cur=1"
+              "&wo_dupl=1&sort=created_at&firstIteraction=false&limit=20&type=list&client=searchV2"
+              "&characteristic%5B209%5D%5Bfrom%5D=1&characteristic%5B209%5D%5Bto%5D=1&page=")
+RIA_PAGES = 10          # 20 оголошень на сторінці, нові спочатку
+
+
+def ria_json(url: str):
+    try:
+        r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=30)
+        return r.json() if r.status_code == 200 else None
+    except Exception as e:
+        print("DIM.RIA помилка:", e)
+        return None
+
+
+def ria_item(j: dict) -> dict:
+    usd = int(str((j.get("priceArr") or {}).get("1", "0")).replace(" ", "") or 0)
+    street = (j.get("street_name_uk") or "") + (f", {j['building_number_str']}" if j.get("building_number_str") else "")
+    text = " ".join(str(x) for x in (street, j.get("district_name_uk"), j.get("description_uk")) if x)
+    low = text.lower()
+    cur = j.get("currency_type_uk") or j.get("currency_type") or ""
+    return {
+        "id": f"ria{j['realty_id']}",
+        "url": "https://dom.ria.com/uk/" + (j.get("beautiful_url") or ""),
+        "complex": "DIM.RIA",
+        "text": text,
+        "rooms1": j.get("rooms_count") == 1,
+        "usd": usd or None,
+        "price_raw": f"{j.get('price', 0):,} {cur}/міс".replace(",", " "),
+        "area": j.get("total_square_meters") or "?",
+        "floor": f"{j.get('floor')} з {j.get('floors_count')}",
+        "street": street,
+        "no_fee": "без комісії" in low or "без посередник" in low,
+        "owner": not j.get("agency_id") and ("власник" in low),
+        "year": None,
+        "site": "",
+    }
+
+
+def ria_good(it: dict) -> bool:
+    if not it["rooms1"] or it["usd"] is None or not (MIN_USD <= it["usd"] <= MAX_USD):
+        return False
+    low = it["text"].lower()
+    if excluded(low) or not (on_my_street(it["text"]) or any(z in low for z in TG_ZK)):
+        return False
+    return any(w in low for w in ("новобуд", "жк", "перша здача", "першої здачі", "першій здачі"))
+
+
+def scan_ria(seen: set, found: list) -> int:
+    total = 0
+    for page in range(RIA_PAGES):
+        d = ria_json(RIA_SEARCH + str(page))
+        time.sleep(2)
+        if not d or not d.get("items"):
+            break
+        total += len(d["items"])
+        for rid in d["items"]:
+            key = f"ria{rid}"
+            if key in seen:
+                continue
+            j = ria_json(f"https://dom.ria.com/realty/data/{rid}?lang_id=4&key=")
+            time.sleep(1)
+            if not j:
+                continue
+            seen.add(key)
+            it = ria_item(j)
+            if ria_good(it):
+                found.append(it)
+        if len(d["items"]) < 20:
+            break
+    print(f"DIM.RIA: {total} оголошень")
+    return total
 
 
 # ---- ТЕЛЕГРАМ-КАНАЛИ ----------------------------------------------------------
@@ -468,6 +548,7 @@ def main() -> None:
     counts["rieltor (вулиці)"] = len(city_ids)
 
     counts["ЛУН"] = safe(scan_lun, seen, found)
+    counts["DIM.RIA"] = safe(scan_ria, seen, found)
     tg = safe(scan_tg, seen, found, default=None)
     if tg is None:
         counts.update({f"Телеграм @{ch}": -1 for ch in TG_CHANNELS})
