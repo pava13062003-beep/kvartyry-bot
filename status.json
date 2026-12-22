@@ -1,10 +1,10 @@
 {
  "rieltor (ЖК)": {
-  "fails": 1102,
+  "fails": 1103,
   "alerted": true
  },
  "rieltor (вулиці)": {
-  "fails": 1110,
+  "fails": 1111,
   "alerted": true
  },
  "ЛУН": {
