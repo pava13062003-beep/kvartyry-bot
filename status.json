@@ -1,10 +1,10 @@
 {
  "rieltor (ЖК)": {
-  "fails": 1299,
+  "fails": 1300,
   "alerted": true
  },
  "rieltor (вулиці)": {
-  "fails": 1307,
+  "fails": 1308,
   "alerted": true
  },
  "ЛУН": {
@@ -32,7 +32,7 @@
   "alerted": false
  },
  "DIM.RIA": {
-  "fails": 1,
+  "fails": 0,
   "alerted": false
  }
 }
